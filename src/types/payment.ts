@@ -12,5 +12,3 @@ export interface Payment {
   createdAt: string
   updatedAt: string
 }
-
-export type SandboxPaymentOutcome = 'success' | 'failure'

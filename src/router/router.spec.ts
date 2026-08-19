@@ -91,15 +91,17 @@ describe('route guards', () => {
   })
 
   it('protects the payment result route and allows an authenticated customer', async () => {
+    const providerReturn = '/payment/result?paymentId=payment-1&status=3&transaction_id=trx-1'
     vi.mocked(refreshSession).mockRejectedValue(new Error('no cookie'))
     const anonymousRouter = createAppRouter(createMemoryHistory())
-    await anonymousRouter.push('/payment/result?paymentId=payment-1')
+    await anonymousRouter.push(providerReturn)
     expect(anonymousRouter.currentRoute.value.name).toBe('login')
+    expect(anonymousRouter.currentRoute.value.query.redirect).toBe(providerReturn)
 
     const store = useAuthStore()
     store.$patch({ accessToken: 'customer-token', user: customer, initialized: true })
     const customerRouter = createAppRouter(createMemoryHistory())
-    await customerRouter.push('/payment/result?paymentId=payment-1')
+    await customerRouter.push(providerReturn)
     expect(customerRouter.currentRoute.value.name).toBe('payment-result')
   })
 })

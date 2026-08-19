@@ -5,19 +5,29 @@ import { useRoute } from 'vue-router'
 import { useOrderStore } from '@/stores/order.store'
 import { usePaymentStore } from '@/stores/payment.store'
 import { formatDate, formatMoney, humanizeStatus } from '@/utils/format'
+import { navigateToExternalUrl } from '@/utils/navigation'
+import { isTerminalPaymentStatus, resolvePaymentEnvironment } from '@/utils/payment'
 
 const route = useRoute()
 const store = useOrderStore()
 const paymentStore = usePaymentStore()
 const orderNumber = String(route.params.orderNumber)
+const paymentEnvironment = resolvePaymentEnvironment(import.meta.env.VITE_PAYMENT_ENVIRONMENT) === 'production'
+  ? 'Bayarcash'
+  : 'Bayarcash Sandbox'
 
-onMounted(() => store.loadOrder(orderNumber))
+onMounted(() => {
+  paymentStore.clear()
+  void store.loadOrder(orderNumber)
+})
 
 async function startPayment(): Promise<void> {
   const payment = await paymentStore.initiate(orderNumber)
-  if (payment?.paymentUrl) {
-    window.location.assign(payment.paymentUrl)
+  if (payment?.paymentUrl && !isTerminalPaymentStatus(payment.status)) {
+    navigateToExternalUrl(payment.paymentUrl)
+    return
   }
+  await store.loadOrder(orderNumber)
 }
 </script>
 
@@ -69,9 +79,15 @@ async function startPayment(): Promise<void> {
           :disabled="paymentStore.mutating"
           @click="startPayment"
         >
-          {{ paymentStore.mutating ? 'Opening payment…' : 'Pay securely' }}
+          {{ paymentStore.mutating ? 'Opening Bayarcash…' : `Continue to ${paymentEnvironment}` }}
         </button>
       </section>
+      <p
+        v-if="store.current.orderStatus === 'PENDING_PAYMENT' && store.current.paymentStatus === 'PENDING'"
+        class="fine-print"
+      >
+        You will finish payment on Bayarcash's secure hosted checkout. The order updates only after the backend verifies the result.
+      </p>
       <button
         v-if="store.current.cancellable"
         class="danger-button"
