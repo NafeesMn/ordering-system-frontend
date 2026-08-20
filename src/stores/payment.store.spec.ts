@@ -113,19 +113,22 @@ describe('payment store', () => {
     expect(store.errorMessage).toContain('trusted checkout address')
   })
 
-  it('rejects a production checkout URL in a sandbox-labelled build', async () => {
+  it('accepts the production Bayarcash checkout host without an environment switch', async () => {
     vi.mocked(initiatePayment).mockResolvedValue({
       ...processing,
       paymentUrl: 'https://console.bayar.cash/payment-intent/pi_live',
     })
     const store = usePaymentStore()
 
-    expect(await store.initiate(processing.orderNumber)).toBeNull()
-    expect(store.errorMessage).toContain('trusted checkout address')
+    expect(await store.initiate(processing.orderNumber)).toEqual({
+      ...processing,
+      paymentUrl: 'https://console.bayar.cash/payment-intent/pi_live',
+    })
+    expect(store.errorMessage).toBe('')
   })
 
   it('rejects an unexpected provider even when its URL resembles Bayarcash', async () => {
-    vi.mocked(initiatePayment).mockResolvedValue({ ...processing, provider: 'sandbox' })
+    vi.mocked(initiatePayment).mockResolvedValue({ ...processing, provider: 'other' })
     const store = usePaymentStore()
 
     expect(await store.initiate(processing.orderNumber)).toBeNull()

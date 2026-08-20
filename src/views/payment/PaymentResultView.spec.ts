@@ -61,7 +61,7 @@ describe('Bayarcash payment result view', () => {
     expect(fetchPayment).toHaveBeenCalledWith(processing.paymentId)
     expect(wrapper.text()).toContain('Verifying payment')
     expect(wrapper.text()).not.toContain('Payment confirmed')
-    expect(wrapper.text()).toContain('Test payment environment')
+    expect(wrapper.text()).not.toContain('Test payment environment')
     expect(wrapper.text()).not.toContain('Simulate success')
     wrapper.unmount()
   })

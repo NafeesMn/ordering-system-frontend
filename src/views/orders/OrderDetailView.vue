@@ -6,15 +6,12 @@ import { useOrderStore } from '@/stores/order.store'
 import { usePaymentStore } from '@/stores/payment.store'
 import { formatDate, formatMoney, humanizeStatus } from '@/utils/format'
 import { navigateToExternalUrl } from '@/utils/navigation'
-import { isTerminalPaymentStatus, resolvePaymentEnvironment } from '@/utils/payment'
+import { isTerminalPaymentStatus } from '@/utils/payment'
 
 const route = useRoute()
 const store = useOrderStore()
 const paymentStore = usePaymentStore()
 const orderNumber = String(route.params.orderNumber)
-const paymentEnvironment = resolvePaymentEnvironment(import.meta.env.VITE_PAYMENT_ENVIRONMENT) === 'production'
-  ? 'Bayarcash'
-  : 'Bayarcash Sandbox'
 
 onMounted(() => {
   paymentStore.clear()
@@ -79,7 +76,7 @@ async function startPayment(): Promise<void> {
           :disabled="paymentStore.mutating"
           @click="startPayment"
         >
-          {{ paymentStore.mutating ? 'Opening Bayarcash…' : `Continue to ${paymentEnvironment}` }}
+          {{ paymentStore.mutating ? 'Opening Bayarcash…' : 'Continue to Bayarcash' }}
         </button>
       </section>
       <p

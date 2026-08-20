@@ -8,7 +8,6 @@ import { formatDate, formatMoney, humanizeStatus } from '@/utils/format'
 import {
   isBayarcashProvider,
   isTerminalPaymentStatus,
-  resolvePaymentEnvironment,
 } from '@/utils/payment'
 
 const POLL_INTERVAL_MS = 2_500
@@ -54,7 +53,6 @@ const pollingExhausted = ref(false)
 const paymentId = computed(() =>
   typeof route.query.paymentId === 'string' ? route.query.paymentId.trim() : '',
 )
-const sandboxMode = resolvePaymentEnvironment(import.meta.env.VITE_PAYMENT_ENVIRONMENT) === 'sandbox'
 let pollingTimer: number | undefined
 let pollingGeneration = 0
 let pollingAttempts = 0
@@ -178,15 +176,6 @@ onBeforeUnmount(invalidatePolling)
         <div><span>Amount</span><strong>{{ formatMoney(store.current.amount, store.current.currency) }}</strong></div>
         <div><span>Provider</span><strong>{{ providerName }}</strong></div>
         <div><span>Initiated</span><strong>{{ formatDate(store.current.createdAt) }}</strong></div>
-      </section>
-
-      <section v-if="sandboxMode && isBayarcashProvider(store.current.provider)" class="sandbox-panel">
-        <p class="eyebrow">Bayarcash Sandbox</p>
-        <h2>Test payment environment</h2>
-        <p>
-          This payment uses Bayarcash's hosted sandbox. A browser return is displayed only after the
-          backend verifies Bayarcash's signed payment fields.
-        </p>
       </section>
 
       <div class="payment-result__actions">

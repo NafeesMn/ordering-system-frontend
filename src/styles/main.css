@@ -742,26 +742,6 @@ h1 {
   background: white;
 }
 
-.sandbox-panel {
-  margin-top: 24px;
-  padding: 28px;
-  border: 1px dashed rgba(35, 77, 60, 0.35);
-  border-radius: 18px;
-  background: rgba(35, 77, 60, 0.055);
-}
-
-.sandbox-panel h2 {
-  margin: 5px 0 8px;
-  font-family: 'DM Serif Display', serif;
-  font-size: 30px;
-  font-weight: 400;
-}
-
-.sandbox-panel > p:not(.eyebrow) {
-  color: #625f57;
-  line-height: 1.55;
-}
-
 .payment-result__actions {
   display: flex;
   align-items: center;

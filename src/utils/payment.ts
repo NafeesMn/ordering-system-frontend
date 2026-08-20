@@ -1,11 +1,9 @@
 import type { PaymentStatus } from '@/types/order'
 
-export type PaymentEnvironment = 'sandbox' | 'production'
-
-const BAYARCASH_CHECKOUT_HOSTS: Record<PaymentEnvironment, string> = {
-  sandbox: 'console.bayarcash-sandbox.com',
-  production: 'console.bayar.cash',
-}
+const BAYARCASH_CHECKOUT_HOSTS = new Set([
+  'console.bayarcash-sandbox.com',
+  'console.bayar.cash',
+])
 
 const TERMINAL_PAYMENT_STATUSES = new Set<PaymentStatus>([
   'SUCCESS',
@@ -22,21 +20,14 @@ export function isTerminalPaymentStatus(status: PaymentStatus): boolean {
   return TERMINAL_PAYMENT_STATUSES.has(status)
 }
 
-export function resolvePaymentEnvironment(value: string | undefined): PaymentEnvironment {
-  return value === 'production' ? 'production' : 'sandbox'
-}
-
-export function isTrustedBayarcashCheckoutUrl(
-  value: string | null,
-  environment: PaymentEnvironment,
-): value is string {
+export function isTrustedBayarcashCheckoutUrl(value: string | null): value is string {
   if (!value) return false
 
   try {
     const url = new URL(value)
     return (
       url.protocol === 'https:' &&
-      url.hostname.toLowerCase() === BAYARCASH_CHECKOUT_HOSTS[environment] &&
+      BAYARCASH_CHECKOUT_HOSTS.has(url.hostname.toLowerCase()) &&
       (url.port === '' || url.port === '443') &&
       url.username === '' &&
       url.password === ''

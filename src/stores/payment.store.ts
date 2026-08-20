@@ -15,7 +15,6 @@ import {
   isBayarcashProvider,
   isTerminalPaymentStatus,
   isTrustedBayarcashCheckoutUrl,
-  resolvePaymentEnvironment,
 } from '@/utils/payment'
 
 interface LoadPaymentOptions {
@@ -49,8 +48,6 @@ function verifiedStatusMatchesReturn(
   return returnedStatus === verifiedStatus
 }
 
-const paymentEnvironment = resolvePaymentEnvironment(import.meta.env.VITE_PAYMENT_ENVIRONMENT)
-
 export const usePaymentStore = defineStore('payments', () => {
   let loadSequence = 0
   const current = ref<Payment | null>(null)
@@ -73,7 +70,7 @@ export const usePaymentStore = defineStore('payments', () => {
         current.value = payment
         return payment
       }
-      if (!isTrustedBayarcashCheckoutUrl(payment.paymentUrl, paymentEnvironment)) {
+      if (!isTrustedBayarcashCheckoutUrl(payment.paymentUrl)) {
         errorMessage.value = 'Bayarcash did not return a trusted checkout address. Please try again.'
         return null
       }
