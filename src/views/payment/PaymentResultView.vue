@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, type LocationQuery } from 'vue-router'
 
 import { usePaymentStore } from '@/stores/payment.store'
 import type { PaymentStatus } from '@/types/order'
@@ -117,7 +117,7 @@ function schedulePolling(id: string, generation: number): void {
   }, POLL_INTERVAL_MS)
 }
 
-async function beginStatusCheck(id: string): Promise<void> {
+async function beginStatusCheck(id: string, providerReturn: LocationQuery): Promise<void> {
   const generation = invalidatePolling()
   pollingAttempts = 0
   pollingExhausted.value = false
@@ -129,7 +129,7 @@ async function beginStatusCheck(id: string): Promise<void> {
     return
   }
 
-  await store.load(id)
+  await store.load(id, { providerReturn })
   if (generation === pollingGeneration) {
     schedulePolling(id, generation)
   }
@@ -148,7 +148,11 @@ async function refreshStatus(): Promise<void> {
   }
 }
 
-watch(paymentId, (id) => void beginStatusCheck(id), { immediate: true })
+watch(
+  [paymentId, () => route.query],
+  ([id, providerReturn]) => void beginStatusCheck(id, providerReturn),
+  { immediate: true },
+)
 onBeforeUnmount(invalidatePolling)
 </script>
 
@@ -180,8 +184,8 @@ onBeforeUnmount(invalidatePolling)
         <p class="eyebrow">Bayarcash Sandbox</p>
         <h2>Test payment environment</h2>
         <p>
-          This payment uses Bayarcash's hosted sandbox. Payment results still come from the backend's
-          verified callback, never from browser query parameters.
+          This payment uses Bayarcash's hosted sandbox. A browser return is displayed only after the
+          backend verifies Bayarcash's signed payment fields.
         </p>
       </section>
 

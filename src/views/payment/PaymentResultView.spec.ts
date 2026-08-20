@@ -2,7 +2,7 @@ import { createPinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { fetchPayment } from '@/api/payment.api'
+import { fetchPayment, processBayarcashReturn } from '@/api/payment.api'
 import type { PaymentStatus } from '@/types/order'
 import type { Payment } from '@/types/payment'
 import PaymentResultView from './PaymentResultView.vue'
@@ -19,6 +19,7 @@ vi.mock('vue-router', async () => {
 vi.mock('@/api/payment.api', () => ({
   fetchPayment: vi.fn(),
   initiatePayment: vi.fn(),
+  processBayarcashReturn: vi.fn(),
 }))
 
 const processing: Payment = {
@@ -46,7 +47,7 @@ describe('Bayarcash payment result view', () => {
     vi.useRealTimers()
   })
 
-  it('ignores provider-returned status and renders only backend-authoritative state', async () => {
+  it('ignores an unsigned provider-returned status and renders backend-authoritative state', async () => {
     routeState.query = {
       paymentId: processing.paymentId,
       status: '3',
@@ -62,6 +63,31 @@ describe('Bayarcash payment result view', () => {
     expect(wrapper.text()).not.toContain('Payment confirmed')
     expect(wrapper.text()).toContain('Test payment environment')
     expect(wrapper.text()).not.toContain('Simulate success')
+    wrapper.unmount()
+  })
+
+  it('processes a signed success return before displaying the confirmed page', async () => {
+    routeState.query = {
+      paymentId: processing.paymentId,
+      status: '3',
+      transaction_id: 'trx_provider_success',
+      checksum: 'signed-checksum',
+    }
+    vi.mocked(processBayarcashReturn).mockResolvedValue({
+      providerEventId: 'bayarcash:trx_provider_success:3',
+      paymentId: processing.paymentId,
+      paymentStatus: 'SUCCESS',
+      orderStatus: 'PAYMENT_CONFIRMED',
+      duplicate: false,
+    })
+    vi.mocked(fetchPayment).mockResolvedValue({ ...processing, status: 'SUCCESS' })
+
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(processBayarcashReturn).toHaveBeenCalledWith(routeState.query)
+    expect(fetchPayment).toHaveBeenCalledWith(processing.paymentId)
+    expect(wrapper.text()).toContain('Payment confirmed')
     wrapper.unmount()
   })
 

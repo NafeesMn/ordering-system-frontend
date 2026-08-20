@@ -1,13 +1,14 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { fetchPayment, initiatePayment } from '@/api/payment.api'
+import { fetchPayment, initiatePayment, processBayarcashReturn } from '@/api/payment.api'
 import type { Payment } from '@/types/payment'
-import { usePaymentStore } from './payment.store'
+import { mapBayarcashReturnStatus, usePaymentStore } from './payment.store'
 
 vi.mock('@/api/payment.api', () => ({
   fetchPayment: vi.fn(),
   initiatePayment: vi.fn(),
+  processBayarcashReturn: vi.fn(),
 }))
 
 const processing: Payment = {
@@ -29,6 +30,16 @@ describe('payment store', () => {
     vi.clearAllMocks()
   })
 
+  it.each([
+    ['0', 'PENDING'],
+    ['1', 'PROCESSING'],
+    ['2', 'FAILED'],
+    ['3', 'SUCCESS'],
+    ['4', 'CANCELLED'],
+  ] as const)('maps Bayarcash return status %s to %s', (status, expected) => {
+    expect(mapBayarcashReturnStatus(status)).toBe(expected)
+  })
+
   it('initiates payment and keeps the server session as authoritative state', async () => {
     vi.mocked(initiatePayment).mockResolvedValue(processing)
     const store = usePaymentStore()
@@ -45,6 +56,39 @@ describe('payment store', () => {
 
     expect(await store.load(processing.paymentId)).toBe(true)
     expect(fetchPayment).toHaveBeenCalledWith(processing.paymentId)
+    expect(store.current?.status).toBe('PROCESSING')
+  })
+
+  it('processes a signed provider return before loading the authoritative status', async () => {
+    const providerReturn = {
+      status: '3',
+      checksum: 'signed-checksum',
+      transaction_id: 'trx_provider_success',
+    }
+    vi.mocked(processBayarcashReturn).mockResolvedValue({
+      providerEventId: 'bayarcash:trx_provider_success:3',
+      paymentId: processing.paymentId,
+      paymentStatus: 'SUCCESS',
+      orderStatus: 'PAYMENT_CONFIRMED',
+      duplicate: false,
+    })
+    vi.mocked(fetchPayment).mockResolvedValue({ ...processing, status: 'SUCCESS' })
+    const store = usePaymentStore()
+
+    expect(await store.load(processing.paymentId, { providerReturn })).toBe(true)
+    expect(processBayarcashReturn).toHaveBeenCalledWith(providerReturn)
+    expect(fetchPayment).toHaveBeenCalledWith(processing.paymentId)
+    expect(store.current?.status).toBe('SUCCESS')
+  })
+
+  it('does not forward an unsigned provider status', async () => {
+    vi.mocked(fetchPayment).mockResolvedValue(processing)
+    const store = usePaymentStore()
+
+    expect(await store.load(processing.paymentId, {
+      providerReturn: { status: '3', transaction_id: 'trx_unsigned' },
+    })).toBe(true)
+    expect(processBayarcashReturn).not.toHaveBeenCalled()
     expect(store.current?.status).toBe('PROCESSING')
   })
 

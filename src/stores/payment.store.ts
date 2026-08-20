@@ -1,8 +1,15 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 
-import { fetchPayment, initiatePayment } from '@/api/payment.api'
+import {
+  fetchPayment,
+  initiatePayment,
+  processBayarcashReturn,
+  type PaymentReturnParameter,
+  type PaymentReturnParameters,
+} from '@/api/payment.api'
 import { toApiError } from '@/api/apiClient'
+import type { PaymentStatus } from '@/types/order'
 import type { Payment } from '@/types/payment'
 import {
   isBayarcashProvider,
@@ -13,6 +20,33 @@ import {
 
 interface LoadPaymentOptions {
   background?: boolean
+  providerReturn?: PaymentReturnParameters
+}
+
+const BAYARCASH_RETURN_STATUSES: Readonly<Record<string, PaymentStatus>> = {
+  '0': 'PENDING',
+  '1': 'PROCESSING',
+  '2': 'FAILED',
+  '3': 'SUCCESS',
+  '4': 'CANCELLED',
+}
+
+export function mapBayarcashReturnStatus(status: PaymentReturnParameter): PaymentStatus | null {
+  return typeof status === 'string' ? (BAYARCASH_RETURN_STATUSES[status] ?? null) : null
+}
+
+function isSignedBayarcashReturn(parameters: PaymentReturnParameters): boolean {
+  return typeof parameters.checksum === 'string' && parameters.checksum.trim().length > 0
+}
+
+function verifiedStatusMatchesReturn(
+  returnedStatus: PaymentStatus,
+  verifiedStatus: PaymentStatus,
+): boolean {
+  if (returnedStatus === 'PENDING' || returnedStatus === 'PROCESSING') {
+    return verifiedStatus === 'PENDING' || verifiedStatus === 'PROCESSING'
+  }
+  return returnedStatus === verifiedStatus
 }
 
 const paymentEnvironment = resolvePaymentEnvironment(import.meta.env.VITE_PAYMENT_ENVIRONMENT)
@@ -66,10 +100,28 @@ export const usePaymentStore = defineStore('payments', () => {
       loading.value = true
     }
     errorMessage.value = ''
+    let providerReturnError = ''
     try {
+      const providerReturn = options.providerReturn
+      const returnStatus = mapBayarcashReturnStatus(providerReturn?.status)
+      if (providerReturn && returnStatus && isSignedBayarcashReturn(providerReturn)) {
+        try {
+          const processed = await processBayarcashReturn(providerReturn)
+          if (
+            processed.paymentId !== paymentId ||
+            !verifiedStatusMatchesReturn(returnStatus, processed.paymentStatus)
+          ) {
+            throw new Error('The verified payment result did not match the provider return.')
+          }
+        } catch (error) {
+          providerReturnError = toApiError(error).message
+        }
+      }
+
       const payment = await fetchPayment(paymentId)
       if (sequence !== loadSequence) return false
       current.value = payment
+      errorMessage.value = providerReturnError
       return true
     } catch (error) {
       if (sequence !== loadSequence) return false
